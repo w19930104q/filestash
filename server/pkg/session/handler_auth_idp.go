@@ -258,6 +258,27 @@ func SessionAuthMiddleware(ctx *App, res http.ResponseWriter, req *http.Request)
 				mappingToUse["session"] = string(jsonStr)
 			}
 		}
+		// Quota accounting needs a stable principal and backend connection
+		// even when the attribute mapping only projects storage credentials.
+		if label != "" {
+			mappingToUse["backend_label"] = label
+		}
+		for _, key := range []string{"quota_user", "username", "user", "email", "preferred_username", "sub", "userID"} {
+			if mappingToUse[key] != "" {
+				continue
+			}
+			if value := templateBind[key]; value != "" {
+				mappingToUse[key] = value
+			}
+		}
+		if mappingToUse["quota_user"] == "" {
+			for _, key := range []string{"username", "user", "email", "preferred_username", "sub", "userID"} {
+				if mappingToUse[key] != "" {
+					mappingToUse["quota_user"] = mappingToUse[key]
+					break
+				}
+			}
+		}
 		return mappingToUse, nil
 	}(templateBind)
 	if err != nil {

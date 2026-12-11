@@ -9,6 +9,7 @@ import (
 	. "github.com/mickael-kerjean/filestash/server/pkg/core"
 	. "github.com/mickael-kerjean/filestash/server/pkg/kernel"
 	"github.com/mickael-kerjean/filestash/server/pkg/permissions"
+	"github.com/mickael-kerjean/filestash/server/pkg/quota"
 	. "github.com/mickael-kerjean/filestash/server/pkg/utils"
 
 	"github.com/mickael-kerjean/net/webdav"
@@ -35,6 +36,14 @@ func WebdavHandler(ctx *App, res http.ResponseWriter, req *http.Request) {
 	if isAllowed == false {
 		SendErrorResult(res, ErrPermissionDenied)
 		return
+	}
+	if req.Method == http.MethodPut && req.ContentLength > 0 {
+		if backend, ok := ctx.Backend.(*quota.Backend); ok {
+			if err := backend.Account().Check(req.ContentLength); err != nil {
+				quota.WriteError(res, err)
+				return
+			}
+		}
 	}
 
 	(&webdav.Handler{

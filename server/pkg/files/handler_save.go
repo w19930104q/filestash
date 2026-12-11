@@ -19,8 +19,8 @@ import (
 	. "github.com/mickael-kerjean/filestash/server/pkg/kernel"
 	. "github.com/mickael-kerjean/filestash/server/pkg/utils"
 
-	"github.com/mickael-kerjean/filestash/server/pkg/permissions"
 	"github.com/mickael-kerjean/filestash/server/pkg/journal"
+	"github.com/mickael-kerjean/filestash/server/pkg/permissions"
 )
 
 func FileSave(ctx *App, res http.ResponseWriter, req *http.Request) {
@@ -99,6 +99,10 @@ func handlerClassic(ctx *App, res http.ResponseWriter, req *http.Request, path s
 		SendErrorResult(res, ErrNotFound)
 		return
 	}
+	if err := checkRequestQuota(ctx, req, path); err != nil {
+		sendQuotaAwareError(res, err)
+		return
+	}
 
 	since := req.Header.Get("If-Unmodified-Since")
 	if since != "" {
@@ -116,6 +120,9 @@ func handlerClassic(ctx *App, res http.ResponseWriter, req *http.Request, path s
 	req.Body.Close()
 	if err != nil {
 		Log.Debug("files::save action=backend_save err=%s", err.Error())
+		if sendQuotaAwareError(res, err) {
+			return
+		}
 		SendErrorResult(res, NewError(err.Error(), 403))
 		return
 	}
@@ -156,6 +163,12 @@ func handlerTUS(ctx *App, res http.ResponseWriter, req *http.Request, path strin
 			Log.Debug("files::save::tus action=backend_save step=header_check_post err=%s", err.Error())
 			SendErrorResult(res, ErrNotValid)
 			return
+		}
+		if account := quotaAccount(ctx.Backend); account != nil {
+			if err := account.CheckPath(path, int64(size)); err != nil {
+				sendQuotaAwareError(res, err)
+				return
+			}
 		}
 		ctx.Context = context.Background()
 		b, err := ctx.Backend.Init(ctx.Session, ctx)
@@ -221,6 +234,9 @@ func handlerTUS(ctx *App, res http.ResponseWriter, req *http.Request, path strin
 		}
 		if err := uploader.Next(reader); err != nil {
 			Log.Debug("files::save::tus action=uploader.next path=%s err=%s", path, err.Error())
+			if sendQuotaAwareError(res, err) {
+				return
+			}
 			SendErrorResult(res, NewError(err.Error(), 403))
 			return
 		}
@@ -255,6 +271,12 @@ func handlerRDIFF(ctx *App, res http.ResponseWriter, req *http.Request, path str
 	if req.Method != http.MethodPost {
 		SendErrorResult(res, ErrNotFound)
 		return
+	}
+	if account := quotaAccount(ctx.Backend); account != nil {
+		if err := account.CheckWritable(); err != nil {
+			sendQuotaAwareError(res, err)
+			return
+		}
 	}
 	basePath := path
 	if hdr := req.Header.Get("X-Copy-Source"); hdr != "" {

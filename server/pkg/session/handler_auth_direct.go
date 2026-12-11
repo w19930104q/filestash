@@ -24,6 +24,7 @@ func SessionAuthenticate(ctx *App, res http.ResponseWriter, req *http.Request) {
 	ctx.Body["timestamp"] = time.Now().Format(time.RFC3339)
 	session := MapStringInterfaceToMapStringString(ctx.Body)
 	session["path"] = EnforceDirectory(session["path"])
+	files.SanitizeUntrustedQuotaSession(session)
 	if !isDirectAuthAllowed(session) {
 		Log.Stdout("AUDIT action[fail] backend[%s] user[%s] target[%s]", session["type"], username(session), ip(req))
 		SendErrorResult(res, ErrNotAllowed)
@@ -48,6 +49,7 @@ func SessionAuthenticate(ctx *App, res http.ResponseWriter, req *http.Request) {
 		}
 		session = MapStringInterfaceToMapStringString(ctx.Body)
 		session["path"] = EnforceDirectory(session["path"])
+		files.SanitizeUntrustedQuotaSession(session)
 		backend, err = files.NewBackend(ctx, session)
 		if err != nil {
 			Log.Debug("[auth] action=authenticate::oauth::newBackend err=%s", ferror(err))

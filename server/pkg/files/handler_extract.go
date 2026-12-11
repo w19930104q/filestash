@@ -75,6 +75,17 @@ func FileExtract(ctx *App, res http.ResponseWriter, req *http.Request) {
 		if err != nil {
 			return err
 		}
+		var uncompressedSize int64
+		for _, file := range r.File {
+			if file.FileInfo().IsDir() == false {
+				uncompressedSize += int64(file.UncompressedSize64)
+			}
+		}
+		if account := quotaAccount(ctx.Backend); account != nil {
+			if err := account.Check(uncompressedSize); err != nil {
+				return err
+			}
+		}
 		isFolderAlreadyCreated := map[string]bool{
 			fmt.Sprintf("%s/", filepath.Dir(path)): true,
 		}
@@ -136,7 +147,9 @@ func FileExtract(ctx *App, res http.ResponseWriter, req *http.Request) {
 			SendErrorResult(res, ErrPermissionDenied)
 			return
 		} else if err = extractZip(paths[i]); err != nil {
-			SendErrorResult(res, err)
+			if sendQuotaAwareError(res, err) == false {
+				SendErrorResult(res, err)
+			}
 			return
 		}
 	}
