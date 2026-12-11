@@ -70,6 +70,7 @@ export function createThing({
     link = "",
     view = "",
     search = "",
+    storage = "",
     n = 0,
     permissions = {},
 }) {
@@ -103,6 +104,12 @@ export function createThing({
         $filesize.classList.add("component_filesize");
         $filesize.textContent = formatSize(size);
         $label.appendChild($filesize);
+    }
+    if (search && storage) {
+        const $locations = document.createElement("span");
+        $locations.classList.add("component_storage-locations");
+        $locations.textContent = storage;
+        $label.appendChild($locations);
     }
     if (mime && view === "grid" && TYPES.THUMBNAILER.has(mime) && offline === false) {
         $extension.style.display = "none";

@@ -180,10 +180,14 @@ export const refresh = () => {
 };
 
 export const search = (term) => ajax({
-    url: withURLParams(`api/files/search?path=${encodeURIComponent(currentPath())}&q=${encodeURIComponent(term)}`),
+    url: withURLParams(`api/files/search/all?path=${encodeURIComponent(currentPath())}&q=${encodeURIComponent(term)}`),
     responseType: "json"
 }).pipe(rxjs.map(({ responseJSON }) => ({
-    files: responseJSON.results,
+    files: responseJSON.results.files.map((file) => ({
+        ...file,
+        storage: file.storage || "",
+    })),
+    storageErrors: responseJSON.results.errors || [],
 })));
 
 export const searchUrlParam = (term = null) => {
